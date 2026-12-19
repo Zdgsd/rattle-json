@@ -1,0 +1,123 @@
+// Copyright 2026
+// SPDX-License-Identifier: Apache-2.0
+
+use crate::emit::to_json;
+use crate::parse::parse;
+use crate::value::Value;
+
+#[test]
+fn parses_true() {
+    match parse("true") {
+        Ok(Value::Bool(true)) => {}
+        _ => panic!("expected true"),
+    }
+}
+
+#[test]
+fn parses_false() {
+    match parse("false") {
+        Ok(Value::Bool(false)) => {}
+        _ => panic!("expected false"),
+    }
+}
+
+#[test]
+fn parses_null() {
+    match parse("null") {
+        Ok(Value::Null) => {}
+        _ => panic!("expected null"),
+    }
+}
+
+#[test]
+fn parses_numbers() {
+    match parse("-12.5e2") {
+        Ok(Value::Num(n)) => assert!(n == -1250.0),
+        _ => panic!("expected a number"),
+    }
+    match parse("0") {
+        Ok(Value::Num(n)) => assert!(n == 0.0),
+        _ => panic!("expected zero"),
+    }
+}
+
+#[test]
+fn parses_strings_with_escapes() {
+    match parse("\"a\\u00e9b\\nc\"") {
+        Ok(Value::Str(s)) => assert!(s == "aéb\nc"),
+        _ => panic!("expected a string"),
+    }
+}
+
+#[test]
+fn parses_arrays() {
+    match parse("[1, true, null]") {
+        Ok(Value::Arr(items)) => assert!(items.len() == 3),
+        _ => panic!("expected an array"),
+    }
+    match parse("[]") {
+        Ok(Value::Arr(items)) => assert!(items.len() == 0),
+        _ => panic!("expected an empty array"),
+    }
+}
+
+#[test]
+fn parses_objects() {
+    match parse("{\"a\": 1}") {
+        Ok(Value::Obj(fields)) => assert!(fields.len() == 1),
+        _ => panic!("expected an object"),
+    }
+    match parse("{}") {
+        Ok(Value::Obj(fields)) => assert!(fields.len() == 0),
+        _ => panic!("expected an empty object"),
+    }
+}
+
+#[test]
+fn parses_with_whitespace() {
+    match parse("  \t\n [ 1 , 2 ] \r\n") {
+        Ok(Value::Arr(items)) => assert!(items.len() == 2),
+        _ => panic!("expected an array"),
+    }
+}
+
+#[test]
+fn rejects_trailing_characters() {
+    match parse("1 2") {
+        Err(_) => {}
+        _ => panic!("expected an error"),
+    }
+}
+
+#[test]
+fn rejects_empty_input() {
+    match parse("") {
+        Err(_) => {}
+        _ => panic!("expected an error"),
+    }
+}
+
+#[test]
+fn rejects_unterminated_string() {
+    match parse("\"abc") {
+        Err(_) => {}
+        _ => panic!("expected an error"),
+    }
+}
+
+#[test]
+fn rejects_bad_escape() {
+    match parse("\"\\x\"") {
+        Err(_) => {}
+        _ => panic!("expected an error"),
+    }
+}
+
+#[test]
+fn round_trips() {
+    let text = "{\"a\": [1, true, null], \"b\": \"xéy\"}";
+    match parse(text) {
+        Ok(v) => assert!(to_json(&v) == text),
+        Err(_) => panic!("expected a value"),
+    }
+}

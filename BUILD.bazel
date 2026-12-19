@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "json",
+    proved = False,  # rung 1 of PORTING.md: proofs land with the proof loop
+    deps = ["@rattle//library/std"],
+)

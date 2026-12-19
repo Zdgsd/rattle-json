@@ -1,0 +1,54 @@
+// Copyright 2026
+// SPDX-License-Identifier: Apache-2.0
+
+//! A parsed JSON value.
+
+#![targets("x86_64-linux")]
+
+/// A parsed JSON value. Objects keep their keys in document order.
+#[derive(Drop)]
+pub enum Value {
+    Null,
+    Bool(bool),
+    Num(f64),
+    Str(String),
+    Arr(Vec<Value>),
+    Obj(Vec<(String, Value)>),
+}
+
+impl Value {
+    /// True when this is `Value::Null`.
+    pub fn is_null(&self) -> bool {
+        match self {
+            Value::Null => true,
+            _ => false,
+        }
+    }
+
+    /// The element of an array, or `None` when this is not an array, or
+    /// `i` is out of range.
+    pub fn index(&self, i: usize) -> Option<&Value> {
+        match self {
+            Value::Arr(items) if i < items.len() => Some(&items[i]),
+            _ => None,
+        }
+    }
+
+    /// The value an object holds for `key`, or `None` when this is not an
+    /// object, or the key is absent.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        match self {
+            Value::Obj(fields) => {
+                let mut i = 0;
+                while i < fields.len() {
+                    if fields[i].0 == key {
+                        return Some(&fields[i].1);
+                    }
+                    i += 1;
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+}

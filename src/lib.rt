@@ -1,0 +1,14 @@
+// Copyright 2026
+// SPDX-License-Identifier: Apache-2.0
+
+//! JSON parsing and emitting, in Rattle. The first real package of the
+//! rattle-pm ecosystem: every provider-API call of an agentic framework
+//! passes through it.
+
+#![targets("x86_64-linux")]
+
+pub mod emit;
+pub mod parse;
+pub mod value;
+
+mod tests;
