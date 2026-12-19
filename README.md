@@ -1,5 +1,7 @@
 # rattle-json
 
+[![Stars](https://img.shields.io/github/stars/Zdgsd/rattle-json?style=social)](https://github.com/Zdgsd/rattle-json) [![Release](https://img.shields.io/github/v/release/Zdgsd/rattle-json)](https://github.com/Zdgsd/rattle-json/releases) [![Rattle](https://img.shields.io/badge/rattle-package-blue)](https://github.com/anthropics/rattle)
+
 JSON parsing and emitting, in [Rattle](https://github.com/anthropics/rattle). The first real
 package of the rattle-pm ecosystem — and the first dependency an agentic framework needs, since
 every provider-API call passes through it.
