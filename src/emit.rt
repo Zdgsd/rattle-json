@@ -3,9 +3,7 @@
 
 //! Writing a `Value` back as JSON text.
 
-#![targets("x86_64-linux")]
-
-use value::Value;
+use crate::value::Value;
 
 fn write_string(out: &mut String, s: &str) {
     out.push('"');

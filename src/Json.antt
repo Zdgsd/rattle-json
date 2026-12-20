@@ -1,0 +1,130 @@
+-- Copyright 2026
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The JSON grammar at spec level: what text is well-formed, and what it means.
+--
+-- Rung 2/3 of PORTING.md. The .rt bridge — that `parse` returns what this
+-- spec says — lands with the proof loop, on a machine with bazel.
+--
+-- Check with:  antt check --allow-holes src/Json.antt
+-- Evaluate with: antt nf src/Json.antt parses
+
+from Prim.Native.Nat use ℕ, ◌+◌, zero, suc
+from native.Bool use eqb, leb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+-- RFC 8259 whitespace: space, tab, line feed, carriage return.
+abbrev pub is-ws : ℕ → Bool
+is-ws b = eqb b 32 ◌||◌ eqb b 9 ◌||◌ eqb b 10 ◌||◌ eqb b 13
+
+abbrev pub skip-ws : List ℕ → List ℕ
+skip-ws [] = []
+skip-ws (x ∷ rest) = cond (is-ws x) (skip-ws rest) (x ∷ rest)
+
+-- Skipping whitespace twice skips it once.
+skip-ws-idempotent : (text : List ℕ) → skip-ws (skip-ws text) ≡ skip-ws text
+skip-ws-idempotent [] = refl
+skip-ws-idempotent (x ∷ rest) =
+    let ih = skip-ws-idempotent rest in
+    elim (is-ws x) [ true ↦ ih | false ↦ refl ]
+
+-- Digits, for numbers.
+abbrev pub is-digit : ℕ → Bool
+is-digit b = leb 48 b && leb b 57
+
+-- A parsed JSON value. A number's meaning is the bytes of its text (the .rt
+-- parses them to f64); a string's are its raw bytes between quotes, escapes
+-- unresolved at this rung — `\n` stays as bytes 92, 110 until rung 3.
+pub data Json : Type 0 where
+  jnull : Json
+  jbool : Bool → Json
+  jnum : List ℕ → Json
+  jstr : List ℕ → Json
+  jarr : List Json → Json
+  jobj : List (List ℕ × Json) → Json
+
+-- Does `rest` begin exactly with the word `word`?
+abbrev pub is-words : List ℕ → List ℕ → Bool
+is-words [] [] = true
+is-words (x ∷ xs) (y ∷ ys) = eqb x y && is-words xs ys
+is-words _ _ = false
+
+-- The literals, whose text is fixed. Each returns the value and what follows.
+abbrev pub parse-null : List ℕ → Option (Json × List ℕ)
+parse-null (117 ∷ 108 ∷ 108 ∷ rest) = some (jnull, rest)
+parse-null _ = none
+
+abbrev pub parse-true : List ℕ → Option (Json × List ℕ)
+parse-true (114 ∷ 117 ∷ 101 ∷ rest) = some (jbool true, rest)
+parse-true _ = none
+
+abbrev pub parse-false : List ℕ → Option (Json × List ℕ)
+parse-false (97 ∷ 108 ∷ 115 ∷ 101 ∷ rest) = some (jbool false, rest)
+parse-false _ = none
+
+-- A string's content bytes and what follows its closing quote. Escapes are
+-- kept raw at this rung: `\n` stays as bytes 92, 110.
+abbrev pub string-extent : List ℕ → Option (List ℕ × List ℕ)
+string-extent text = go text []
+  where
+    go : List ℕ → List ℕ → Option (List ℕ × List ℕ)
+    go [] _ = none  -- unterminated
+    go (34 ∷ rest) acc = some (acc, rest)
+    go (92 ∷ e ∷ rest) acc = go rest (acc ++ [ e ])
+    go (x ∷ rest) acc = go rest (acc ++ [ x ])
+
+abbrev pub parse-string : List ℕ → Option (Json × List ℕ)
+parse-string text =
+    let e = string-extent text in
+    elim e [
+      none ↦ none
+    | some pair ↦ some (jstr pair.0, pair.1)
+    ]
+
+-- A number's text bytes and what follows: digits, an optional fraction, an
+-- optional exponent. The .rt parses the bytes to f64; this spec keeps them.
+abbrev pub parse-number : List ℕ → Option (List ℕ × List ℕ)
+parse-number text = ?number
+
+-- One value, and what follows it.
+abbrev pub parse-value : List ℕ → Option (Json × List ℕ)
+parse-value text =
+    elim text [
+      [] ↦ none
+    | x ∷ rest ↦
+        cond (eqb x 110) (parse-null rest)
+        (cond (eqb x 116) (parse-true rest)
+        (cond (eqb x 102) (parse-false rest)
+        (cond (eqb x 34) (parse-string rest)
+        (cond (eqb x 91) (parse-array rest)
+        (cond (eqb x 123) (parse-object rest)
+        (cond (eqb x 45 ◌||◌ is-digit x) (parse-number-digit (x ∷ rest)) none))))))
+    ]
+
+-- The first byte of a number is already consumed; rejoin it with the rest.
+abbrev pub parse-number-digit : List ℕ → Option (Json × List ℕ)
+parse-number-digit text = ?number-digit
+
+abbrev pub parse-array : List ℕ → Option (Json × List ℕ)
+parse-array text = ?array
+
+abbrev pub parse-object : List ℕ → Option (Json × List ℕ)
+parse-object text = ?object
+
+-- Is every byte whitespace?
+abbrev pub all-ws : List ℕ → Bool
+all-ws [] = true
+all-ws (x ∷ rest) = is-ws x && all-ws rest
+
+-- The grammar, whole: `parses text` is the value the text holds, when the
+-- text is one well-formed JSON value and nothing else but whitespace.
+abbrev pub parses : List ℕ → Option Json
+parses text =
+    let r = parse-value (skip-ws text) in
+    elim r [
+      none ↦ none
+    | some pair ↦ cond (all-ws pair.1) (some pair.0) none
+    ]

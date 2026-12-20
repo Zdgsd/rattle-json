@@ -3,12 +3,14 @@
 
 //! Recursive-descent JSON parsing over bytes.
 
-#![targets("x86_64-linux")]
+use crate::value::Value;
 
-use value::Value;
-
-/// Appends `cp` as its UTF-8 bytes.
-fn push_utf8(out: &mut Vec<u8>, cp: usize) {
+/// Appends `cp` as its UTF-8 bytes. The 4-byte form's first byte is
+/// `0xF0 + (cp >> 18)`, which fits a `u8` only below `2 ^ 22`; the caller
+/// (`string`) builds its code points from four hex digits, far below.
+fn push_utf8(out: &mut Vec<u8>, cp: usize)
+    requires { cp < 2 ^ 22 }
+{
     if cp < 0x80 {
         out.push(cp as u8);
     } else if cp < 0x800 {
@@ -26,13 +28,19 @@ fn push_utf8(out: &mut Vec<u8>, cp: usize) {
     }
 }
 
+#[derive(Drop)]
 struct Parser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    /// The cursor never passes the end of the input: every `pos += 1` sits
+    /// behind a `peek`, which answers `Some` only while `pos < len`.
+    ghost in_bounds: { pos ≤ length bytes.now },
 }
 
-impl Parser<'a> {
-    fn peek(&self) -> Option<u8> {
+impl<'a> Parser<'a> {
+    fn peek(&self) -> Option<u8>
+        ensures hit { elim result [ Some _ ↦ self.now.pos < length self.now.bytes.now | None ↦ ⊤ ] }
+    {
         if self.pos < self.bytes.len() {
             Some(self.bytes[self.pos])
         } else {
@@ -87,7 +95,7 @@ impl Parser<'a> {
         if self.peek() == Some(b'-') {
             self.pos += 1;
         }
-        let mut digits = 0;
+        let mut digits = 0usize;
         while let Some(b) = self.peek() {
             if b >= b'0' && b <= b'9' {
                 self.pos += 1;
@@ -190,7 +198,9 @@ impl Parser<'a> {
         }
     }
 
-    fn array(&mut self) -> Result<Vec<Value>, String> {
+    fn array(&mut self) -> Result<Vec<Value>, String>
+        requires { self.old.pos < length self.old.bytes.now }
+    {
         self.pos += 1; // '['
         let mut items = Vec::new();
         self.skip_ws();
@@ -214,7 +224,9 @@ impl Parser<'a> {
         }
     }
 
-    fn object(&mut self) -> Result<Vec<(String, Value)>, String> {
+    fn object(&mut self) -> Result<Vec<(String, Value)>, String>
+        requires { self.old.pos < length self.old.bytes.now }
+    {
         self.pos += 1; // '{'
         let mut fields = Vec::new();
         self.skip_ws();

@@ -5,6 +5,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use suc, zero
+from RattleIntegers.Integer use positive_part
+from native.Nat use one-le-pow, pow-add, pow-suc
+from Rattle.json.crate.needs use
+    parse-impl-Parser-a-number-index-bytes-requires-goal,
+    parse-impl-Parser-a-string-loop-k-preserved-goal,
+    parse-impl-Parser-a-string-push_utf8-requires-goal
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
     inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
@@ -19,3 +25,25 @@ use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- Answer for `number`'s slice-index requires: start ≤ end × end ≤ length bytes.
+-- pos is monotone across every `pos += 1` branch, and the ghost in_bounds
+-- invariant bounds pos by length bytes, so the fits obligation closes.
+pub parse-impl-Parser-a-number-index-bytes-requires {𝓁} :
+    parse-impl-Parser-a-number-index-bytes-requires-goal {𝓁}
+parse-impl-Parser-a-number-index-bytes-requires known = grind
+
+-- Answer for `string`'s hex-loop k-preservation: after one `\u` iteration the
+-- loop-k invariant (cp < 16^k accumulator bound, k counter) is re-established.
+-- The step is cp·16 + d < 16^(k+1); grind needs `pow-suc` to unfold the power
+-- and `one-le-pow` to see that the bound is positive.
+pub parse-impl-Parser-a-string-loop-k-preserved {𝓁} :
+    parse-impl-Parser-a-string-loop-k-preserved-goal {𝓁}
+parse-impl-Parser-a-string-loop-k-preserved known = grind (pow-suc, one-le-pow)
+
+-- Answer for `string`'s push_utf8 call: cp < 2^22 at loop exit. With k < 4 the
+-- loop-k bound gives cp < 16^k ≤ 16^3 < 2^22; grind unfolds the powers via the
+-- pow lemmas.
+pub parse-impl-Parser-a-string-push_utf8-requires {𝓁} :
+    parse-impl-Parser-a-string-push_utf8-requires-goal {𝓁}
+parse-impl-Parser-a-string-push_utf8-requires known = grind (pow-suc, one-le-pow)

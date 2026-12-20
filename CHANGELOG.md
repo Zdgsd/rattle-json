@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `proved = false` → `proved = true` (rung 2 of the ladder). The proof pass discharges the three
+  obligations the compiler leaves: `index-bytes-requires` (the digit slice fits the input),
+  `loop-k-preserved` (the `\u` accumulator bound `cp < 2 ^ (4 * k)` survives one iteration), and
+  `push_utf8-requires` (at loop exit `k = 4`, so `cp < 2 ^ 16 < 2 ^ 22`). `bazel build //:json`
+  exits 0. The accumulator bound is carried in the loop invariant against its own counter `k`,
+  not against a fixed `2 ^ 22`, and the invariant also pins the upper bound `k ≤ 4` so the exit
+  value is forced.
+- The "Compile gate" known limitation is resolved: `bazel build //:json` now builds (and proves)
+  in ~4 minutes on this machine, not 4–6 h.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

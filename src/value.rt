@@ -3,8 +3,6 @@
 
 //! A parsed JSON value.
 
-#![targets("x86_64-linux")]
-
 /// A parsed JSON value. Objects keep their keys in document order.
 #[derive(Drop)]
 pub enum Value {
